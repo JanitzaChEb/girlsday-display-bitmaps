@@ -78,8 +78,9 @@ const cropState = {
 let previewTimer = null;
 let previewIndex = 0;
 
-function boot() {
+async function boot() {
   hydrateState();
+  await migrateStoredFramesToDisplayFormat();
   bindEvents();
   render();
 }
@@ -189,6 +190,36 @@ function hydrateState() {
   }
 }
 
+async function migrateStoredFramesToDisplayFormat() {
+  let hasChanges = false;
+
+  for (const emotion of EMOTIONS) {
+    const migratedFrames = [];
+
+    for (const frame of state.framesByEmotion[emotion.key]) {
+      try {
+        const bitmapBytes = await rebuildBitmapBytesFromPreview(frame.previewDataUrl);
+        const previewCanvas = decodeDisplayBitmapBytesToCanvas(bitmapBytes);
+        migratedFrames.push({
+          ...frame,
+          previewDataUrl: previewCanvas.toDataURL("image/png"),
+          bitmapBytes,
+        });
+        hasChanges = true;
+      } catch (error) {
+        console.error("Could not migrate stored frame.", error);
+        migratedFrames.push(frame);
+      }
+    }
+
+    state.framesByEmotion[emotion.key] = migratedFrames;
+  }
+
+  if (hasChanges) {
+    persistState();
+  }
+}
+
 function isStoredFrameShape(frame) {
   return (
     frame &&
@@ -203,6 +234,27 @@ function isStoredFrameShape(frame) {
 
 function persistState() {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function loadImage(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Image could not be loaded."));
+    image.src = source;
+  });
+}
+
+async function rebuildBitmapBytesFromPreview(previewDataUrl) {
+  const image = await loadImage(previewDataUrl);
+  const canvas = document.createElement("canvas");
+  canvas.width = DISPLAY_WIDTH;
+  canvas.height = DISPLAY_HEIGHT;
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = false;
+  context.clearRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+  context.drawImage(image, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+  return encodeCanvasToDisplayBitmapBytes(context);
 }
 
 function render() {
@@ -754,9 +806,10 @@ function buildProcessedFrameData(image, rect, threshold = DEFAULT_THRESHOLD, inv
   }
   normalizedContext.putImageData(imageData, 0, 0);
 
-  const bitmapBytes = encodeCanvasToSsd1306Bytes(normalizedContext);
+  const bitmapBytes = encodeCanvasToDisplayBitmapBytes(normalizedContext);
+  const previewCanvas = decodeDisplayBitmapBytesToCanvas(bitmapBytes);
   return {
-    previewDataUrl: normalizedCanvas.toDataURL("image/png"),
+    previewDataUrl: previewCanvas.toDataURL("image/png"),
     rawDataUrl: cropCanvas.toDataURL("image/png"),
     bitmapBytes,
   };
@@ -846,26 +899,56 @@ function getCursorForHandle(handleName) {
   return handleName === "nw" || handleName === "se" ? "nwse-resize" : "nesw-resize";
 }
 
-function encodeCanvasToSsd1306Bytes(context) {
+function encodeCanvasToDisplayBitmapBytes(context) {
   const { data } = context.getImageData(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
   const bytes = [];
 
-  for (let page = 0; page < DISPLAY_HEIGHT / 8; page += 1) {
-    for (let x = 0; x < DISPLAY_WIDTH; x += 1) {
+  for (let y = 0; y < DISPLAY_HEIGHT; y += 1) {
+    for (let xByte = 0; xByte < DISPLAY_WIDTH / 8; xByte += 1) {
       let byte = 0;
+
       for (let bit = 0; bit < 8; bit += 1) {
-        const y = page * 8 + bit;
+        const x = xByte * 8 + bit;
         const offset = (y * DISPLAY_WIDTH + x) * 4;
         const isBlack = data[offset] === 0;
         if (isBlack) {
-          byte |= 1 << bit;
+          byte |= 0x80 >> bit;
         }
       }
+
       bytes.push(byte);
     }
   }
 
   return bytes;
+}
+
+function decodeDisplayBitmapBytesToCanvas(bytes) {
+  const canvas = document.createElement("canvas");
+  canvas.width = DISPLAY_WIDTH;
+  canvas.height = DISPLAY_HEIGHT;
+  const context = canvas.getContext("2d");
+  const imageData = context.createImageData(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+
+  for (let y = 0; y < DISPLAY_HEIGHT; y += 1) {
+    for (let xByte = 0; xByte < DISPLAY_WIDTH / 8; xByte += 1) {
+      const byte = bytes[y * (DISPLAY_WIDTH / 8) + xByte] ?? 0;
+
+      for (let bit = 0; bit < 8; bit += 1) {
+        const x = xByte * 8 + bit;
+        const isLitPixel = (byte & (0x80 >> bit)) !== 0;
+        const value = isLitPixel ? 0 : 255;
+        const offset = (y * DISPLAY_WIDTH + x) * 4;
+        imageData.data[offset] = value;
+        imageData.data[offset + 1] = value;
+        imageData.data[offset + 2] = value;
+        imageData.data[offset + 3] = 255;
+      }
+    }
+  }
+
+  context.putImageData(imageData, 0, 0);
+  return canvas;
 }
 
 function openCodeModal() {
