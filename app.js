@@ -936,8 +936,8 @@ function decodeDisplayBitmapBytesToCanvas(bytes) {
 
       for (let bit = 0; bit < 8; bit += 1) {
         const x = xByte * 8 + bit;
-        const isLitPixel = (byte & (0x80 >> bit)) !== 0;
-        const value = isLitPixel ? 0 : 255;
+        const isWhitePixel = (byte & (0x80 >> bit)) !== 0;
+        const value = isWhitePixel ? 255 : 0;
         const offset = (y * DISPLAY_WIDTH + x) * 4;
         imageData.data[offset] = value;
         imageData.data[offset + 1] = value;
