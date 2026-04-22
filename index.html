@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartPlant Animations Generator</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Girls' Day Tool</p>
+          <h1>SSD1306 Animationen vorbereiten</h1>
+          <p class="hero-copy">
+            Zeichnungen zuschneiden, automatisch in OLED-Bitmaps umwandeln und
+            den Arduino-Code direkt kopieren oder per E-Mail senden.
+          </p>
+        </div>
+        <div class="hero-badge">128 x 64 OLED</div>
+      </header>
+
+      <main class="layout">
+        <section class="panel panel-main">
+          <div class="panel-heading">
+            <div>
+              <h2>Animationen</h2>
+              <p>Jede Stimmung braucht mindestens ein Bild.</p>
+            </div>
+            <label class="name-field">
+              <span>Name</span>
+              <input
+                id="student-name"
+                type="text"
+                maxlength="80"
+                placeholder="Dein Name"
+                autocomplete="name"
+              />
+            </label>
+          </div>
+
+          <div id="emotion-sections" class="emotion-sections"></div>
+
+          <div class="action-row">
+            <button id="show-code-button" class="button button-secondary" type="button">
+              Generierten Code anzeigen
+            </button>
+            <button id="save-button" class="button button-primary" type="button">
+              Speichern
+            </button>
+          </div>
+          <p id="save-status" class="status-message" aria-live="polite"></p>
+        </section>
+
+        <aside class="panel panel-side">
+          <div class="panel-heading compact">
+            <div>
+              <h2>Vorschau</h2>
+              <p id="preview-label">Keine Stimmung ausgewaehlt</p>
+            </div>
+          </div>
+
+          <div class="oled-frame">
+            <canvas id="animation-preview" width="128" height="64"></canvas>
+          </div>
+
+          <div class="preview-meta">
+            <div>
+              <span class="meta-label">Frames</span>
+              <strong id="frame-count">0</strong>
+            </div>
+            <div>
+              <span class="meta-label">Status</span>
+              <strong id="validation-state">Fehlt</strong>
+            </div>
+          </div>
+
+          <div class="requirement-box">
+            <h3>Pflicht-Check</h3>
+            <ul id="requirement-list" class="requirement-list"></ul>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <input id="file-input" type="file" accept="image/*" hidden />
+
+    <div id="crop-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="crop-title">
+      <div class="modal-card modal-card-wide">
+        <button id="crop-close-button" class="modal-close" type="button" aria-label="Schliessen">
+          x
+        </button>
+        <div class="modal-header">
+          <div>
+            <h2 id="crop-title">Bild zuschneiden</h2>
+            <p>Ziehe den roten Rahmen oder die Ecken auf die Zeichnung.</p>
+          </div>
+          <label class="button button-secondary upload-inline">
+            Neues Bild
+            <input id="crop-replace-input" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+        <div class="crop-stage">
+          <canvas id="crop-canvas"></canvas>
+        </div>
+        <div class="bitmap-controls">
+          <div class="threshold-card">
+            <label class="threshold-label" for="threshold-slider">
+              <span>Schwellwert</span>
+              <strong id="threshold-value">185</strong>
+            </label>
+            <input id="threshold-slider" type="range" min="0" max="255" step="1" value="185" />
+            <label class="toggle-checkbox" for="invert-checkbox">
+              <input id="invert-checkbox" type="checkbox" checked />
+              <span>Invertiert</span>
+            </label>
+            <p class="threshold-help">
+              Niedriger = mehr schwarze Pixel, hoeher = hellere Linien verschwinden.
+            </p>
+          </div>
+          <div class="bitmap-card">
+            <div>
+              <h3>Bitmap-Vorschau</h3>
+              <p>So sieht das OLED-Bild nach dem Umwandeln aus.</p>
+            </div>
+            <div class="bitmap-preview-frame">
+              <canvas id="bitmap-preview" width="128" height="64"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="crop-cancel-button" class="button button-secondary" type="button">
+            Abbrechen
+          </button>
+          <button id="crop-confirm-button" class="button button-primary" type="button">
+            Uebernehmen
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="code-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="code-title">
+      <div class="modal-card">
+        <button id="code-close-button" class="modal-close" type="button" aria-label="Schliessen">
+          x
+        </button>
+        <div class="modal-header">
+          <div>
+            <h2 id="code-title">Generierter Code</h2>
+            <p>Im Stil der SmartPlant-Animationsdatei.</p>
+          </div>
+        </div>
+        <div id="code-warning" class="warning-box hidden"></div>
+        <pre id="code-output" class="code-output"></pre>
+        <div class="modal-actions">
+          <button id="copy-code-button" class="button button-secondary" type="button">
+            In Zwischenablage kopieren
+          </button>
+          <button id="code-done-button" class="button button-primary" type="button">
+            Fertig
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
